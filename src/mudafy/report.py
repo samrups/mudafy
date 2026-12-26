@@ -1,0 +1,60 @@
+"""Stable output artifacts; write no source code and never run input commands."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import tempfile
+from . import __version__
+
+def file_hash(path):
+    with open(path, "rb") as f:
+        return sha256(f.read()).hexdigest()
+
+def atomic_write(path: Path, content: str):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+        f.write(content)
+    try:
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+def dump(path, obj):
+    atomic_write(path, json.dumps(obj, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n")
+
+def render(report):
+    counts = report["counts"]
+    lines = ["# Mudafy Lean assessment", "",
+             "These are investigation hypotheses, not confirmed waste or permission to delete code.", "",
+             f"Input: {report['input_sha256']}", "",
+             f"Nodes: {counts['nodes']} · Edges: {counts['edges']} · Hypotheses: {counts['findings']}", "",
+             "## Coverage and limitations", ""]
+    lines += ["- " + w for w in report["warnings"]]
+    lines += ["", "## Unavailable detectors", ""]
+    lines += [f"- {key}: {reason}" for key, reason in report["unavailable"].items()] or ["- None"]
+    for principle in ("muda", "mura", "muri"):
+        lines += ["", "## " + principle.title(), ""]
+        findings = [f for f in report["findings"] if f["principle"] == principle]
+        if not findings:
+            lines += ["No hypotheses emitted; this is not proof of absence of waste."]
+        for f in findings:
+            lines += [f"### {f['id']}", "", f["observation"], "", f["hypothesis"],
+                      "", "Subjects: " + ", ".join(f["subject"]), "",
+                      "Counter-evidence to investigate:", *("- " + c for c in f["counter_evidence"]), ""]
+    lines += ["", "## Correlated hypotheses", ""]
+    for h in report.get("correlated_hypotheses", []):
+        lines += [f"- {h['source_file']}: {h['change_commits']} change commits; {h['hypothesis']}"]
+    if not report.get("correlated_hypotheses"):
+        lines.append("No correlations emitted; Git evidence may be absent.")
+    return "\n".join(lines) + "\n"
+
+def write_report(out, graph, findings, unavailable, digest, settings, history=None, hypotheses=None):
+    out.mkdir(parents=True, exist_ok=True)
+    report = {"schema_version": "1.0", "tool_version": __version__, "provider": graph.provider,
+              "input_sha256": digest, "configuration": settings,
+              "counts": {"nodes": len(graph.nodes), "edges": len(graph.edges), "findings": len(findings)},
+              "warnings": graph.warnings, "unavailable": unavailable,
+              "findings": [f.to_dict() for f in findings],
+              "git_evidence": history, "correlated_hypotheses": hypotheses or []}
+    dump(out / "findings.json", report)
+    atomic_write(out / "LEAN_REPORT.md", render(report))
+    return report
