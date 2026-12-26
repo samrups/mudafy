@@ -29,7 +29,6 @@ class Graph:
     edges: list[Edge]
     provider: str
     warnings: list[str] = field(default_factory=list)
-    roots: set[str] = field(default_factory=set)
     coverage: str = "unknown"
 
 @dataclass(frozen=True)

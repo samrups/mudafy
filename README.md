@@ -2,30 +2,37 @@
 
 **Maximize value. Minimize waste.**
 
-Mudafy is an experimental, local-first Lean engineering intelligence library. It applies the Three Ms — Muda (waste), Mura (unevenness), and Muri (overburden) — to engineering evidence. It does not equate unused-looking code with waste, or high complexity with a defect.
+Mudafy is a standalone, local-first Lean engineering intelligence library. It analyses source repositories directly and applies the Three Ms — Muda (waste), Mura (unevenness), and Muri (overburden) — to observable engineering evidence.
+
+No prerequisite graph, external code intelligence service, LLM, API key, or graph database. Python 3.11+ is required. Git is optional.
 
 ## Quickstart
 
-Requires Python 3.11+. Git is optional for history analysis. No LLM, API key, graph database, or runtime Python dependencies.
+```sh
+git clone https://github.com/samrups/mudafy.git
+cd mudafy
+python -m pip install .
+mudafy scan examples/sample
+```
+
+Scan your own repository directly:
 
 ```sh
-python -m pip install .
-mudafy --version
-mudafy scan --graph examples/graph.json --root root --fan-threshold 2
+mudafy scan /path/to/repository
+mudafy scan /path/to/repository --git-history --max-commits 100
+mudafy explain FINDING_ID
 mudafy kaizen
 ```
 
-The example is a synthetic directed graph, not a real Graphify export. For an existing Graphify export:
+From v0.2, `scan` reads source code rather than imported graphs. The previous `--graph` and `--root` arguments were removed. Existing version-1 findings reports remain readable by `explain` and `kaizen`.
 
-```sh
-mudafy scan /path/to/repo --graph /path/to/graphify-out/graph.json --root KNOWN_NODE_ID
-mudafy scan /path/to/repo --git-history --max-commits 100
-mudafy explain FINDING_ID
-```
+### Outputs
 
-Root IDs must be actual node IDs in the graph. Multiple `--root` flags are allowed. Without declared roots, unreachable-symbol analysis is unavailable. An undirected export cannot support directional conclusions in v0.1. Graphify exports may not include reliable symbol kinds or execution edges, in which case Mudafy deliberately emits less or no reachability findings.
+- `mudafy-out/evidence.json`: native typed evidence graph, source paths and coverage.
+- `mudafy-out/findings.json`: structured hypotheses, evidence, caveats, unavailable detectors and input fingerprint.
+- `mudafy-out/LEAN_REPORT.md`: human-readable report.
 
-Reports: `mudafy-out/findings.json` (versioned structured evidence) and `mudafy-out/LEAN_REPORT.md` (human-readable). The tool writes to the selected output directory only; use a dedicated output directory. It never deletes repository source or runs code from a graph.
+Use a dedicated directory (`--out PATH`) for output. Mudafy does not execute or modify scanned source code. Source hashes identify the parsed Python snapshot plus reported inventory, not a commit or proof of runtime coverage.
 
 ### Engineering economics
 
@@ -35,28 +42,33 @@ mudafy economics --runs-per-day 10 --minutes 15 --people 3 --working-days 22 --h
 
 This is a hypothetical blocked-time estimate, not a measure of cash savings.
 
-## What works today
+## Native analysis (v0.2 alpha)
 
-| Principle | Detector | Status |
+| Principle | Detector | Observation |
 |---|---|---|
-| Muda | MUDA-001: unreachable symbol hypothesis | Directed extracted call graph + explicit roots |
-| Mura | MURA-001: dependency-degree imbalance | Median comparison; structural signal only |
-| Muri | MURI-001 / 002: fan-in / fan-out | Configurable threshold |
-| Muri | MURI-003: dependency cycle | Directed graph SCCs |
-| Gemba | Graphify node-link JSON and optional Git change counts | Conservative snapshot interpretation |
-| Diagnosis | Structural and churn co-occurrence | Hypotheses only; no causal attribution |
-| Kaizen | Proposed investigation and validation plan | No execution or automatic edits |
+| Muda | MUDA-002 | Private module-level function with no recorded lexical reference |
+| Muda | MUDA-003 | Identical function signatures and executable body ASTs |
+| Mura | MURA-001 | Internal import degree imbalance |
+| Mura | MURA-002 | Module aggregate branch-score imbalance |
+| Muri | MURI-001 / 002 | Internal import fan-in / fan-out |
+| Muri | MURI-003 | Internal import cycles |
+| Muri | MURI-004 | High structural function branch score |
+
+All observations are investigation hypotheses. No finding is authorization to remove code.
+
+Native analysis understands Python through its standard-library AST. Other recognized source extensions (including C# and TypeScript) are inventoried but not semantically analysed; the report explicitly discloses these gaps. The private-function detector is disabled when the scan has incomplete language coverage, parse failures or detected dynamic lookup signals. No runtime call graph is inferred.
+
+The scanner excludes standard hidden, build and environment directories and does not follow symlinks. It supports conventional root and `src/` Python modules; ambiguous imports and external/unresolved references stay unresolved. Project-specific ignore rules and arbitrary import paths are not inferred.
+
+Git history, correlation, cost scenarios and non-executing Kaizen proposals are available. These do not establish causality or actual saved cost.
 
 ## Development
 
 ```sh
-PYTHONPATH=src python -m unittest discover -s tests -v
+python -m pip install .
+python -m unittest discover -s tests -v
 ```
 
-On Windows PowerShell, set `$env:PYTHONPATH="src"` before running the test command, or install the project first.
+Read [PHILOSOPHY.md](PHILOSOPHY.md), [ARCHITECTURE.md](ARCHITECTURE.md), [BENCHMARKS.md](BENCHMARKS.md), and [ROADMAP.md](ROADMAP.md). See [CONTRIBUTING.md](CONTRIBUTING.md) to propose changes.
 
-## Philosophy
-
-Read [PHILOSOPHY.md](PHILOSOPHY.md), [ARCHITECTURE.md](ARCHITECTURE.md), [BENCHMARKS.md](BENCHMARKS.md), and [ROADMAP.md](ROADMAP.md). See [CONTRIBUTING.md](CONTRIBUTING.md) for contributions.
-
-Mudafy is independent of, and not endorsed by, Graphify, Repowise, or Toyota. The Graphify integration reads exported data. No upstream source is incorporated. Compatibility with a live Graphify installation still needs validation. Package and project name availability and publication are not yet verified.
+Mudafy is an independent project inspired by Lean principles. No external code-analysis project is required or incorporated.

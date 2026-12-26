@@ -2,47 +2,42 @@
 
 ## Decisions
 
-1. Independent Python package; consume provider exports rather than fork Graphify.
-2. Typed directed graph projection. An undirected edge cannot be turned into a call direction by guessing.
-3. Preserve graph confidence and source provenance. Exclude inferred/ambiguous edges from definitive structural projections.
-4. Protect declared public and external nodes; uncertainty propagates down known call paths.
-5. All findings are hypotheses. No deletion and no aggregate Lean score.
-6. Core v0.1 is standard-library-only; iterative graph traversal avoids recursion failures. NetworkX can become an optional backend after benchmarking.
-7. Outputs carry version, input hash and configuration; they do not claim source freshness.
+1. **Standalone native source discovery and extraction.** No imported knowledge graph, external code-intelligence dependency, or interoperability requirement.
+2. Own typed directional evidence graph. Observed syntax, inferred relationships, and unknown behaviour must stay separate.
+3. Python AST is the first native language provider. C# semantic analysis (via a native .NET/Roslyn provider) is a future independent capability; unsupported language files are counted and disclosed.
+4. No automatic deletion, runtime-code execution, dependency on LLMs, or aggregate Lean score.
+5. Missing evidence prevents unsafe negative-usage conclusions; hypotheses remain hypotheses.
+6. Standard-library core, explicit detector thresholds, iterative graph traversal, deterministic outputs and input fingerprints.
 
 ## Processing pipeline
 
 ```
-Graphify JSON -> strict adapter -> canonical Graph
-                                 -> call/dependency projections
-                                 -> Muda/Mura/Muri observations
-Git history (optional) ---------> co-occurrence hypotheses
-                                 -> JSON + Markdown + Kaizen proposal
+Repository -> Native discovery -> Python AST extraction
+                              -> Source inventory and evidence graph
+                              -> Import and structural Lean detectors
+Optional Git history ---------> Co-occurrence hypotheses
+                              -> Evidence JSON + findings JSON + Markdown
+                              -> Proposed Kaizen experiment
 ```
 
-- `model.py`: canonical node, edge, graph and finding.
-- `graphify.py`: accepts Graphify/NetworkX node-link `nodes` and `links` or `edges` arrays. Does not assume missing direction or confidence.
-- `analysis.py`: adjacency projections, reachability, SCCs, degree and distribution.
-- `git_evidence.py`: bounded read-only non-merge history. No commit-message heuristics, no issue or effort estimation.
-- `diagnosis.py`: joins file-level structural observations with Git change counts; no causal conclusions.
-- `economics.py`: explicit scenario assumptions, not automatic financial forecasts.
-- `report.py`: deterministic assessment artifacts.
+- `source.py`: local bounded discovery, source hashes, native AST extraction, internal module import references, function metrics, uncertainty signals.
+- `model.py`: independent typed graph and finding contracts.
+- `analysis.py`: directed internal import projection, degree and cycles.
+- `lean.py`: AST-body duplication, potentially unreferenced private functions, branch scores and cohort variation.
+- `git_evidence.py`: bounded read-only non-merge change history.
+- `diagnosis.py`: file-level co-occurrence; no causal attribution.
+- `economics.py`: explicit blocked-time cost scenarios.
+- `report.py`: versioned standalone evidence and assessment artifacts.
 - `cli.py`: local entry points, explicit output path, no repository execution.
 
-Known semantics: only extracted directed calls/invokes enter the execution graph. Dependency projection additionally accepts explicit imports, inherits, implements, depends_on and uses. A dependency is not an execution event. Semantic or ambiguous relations may indicate dynamic or indirect references and block reachability hypotheses conservatively. Recognized symbol kinds are required; generic Graphify code nodes are not assumed to be functions.
+## Evidence contract
 
-## Graphify references
+Native module IDs use the repository-relative source path. Function IDs use path, name and declaration line. IDs are stable for identical snapshots but may change if code is relocated. Edges include type, direction, source location and confidence. Import edges describe syntactic references to unambiguously named local modules; they do not prove imports actually execute. Containment records source membership, not calls.
 
-Reviewed source-derived architecture and public interfaces:
-- https://github.com/Graphify-Labs/graphify/blob/v8/ARCHITECTURE.md
-- https://github.com/Graphify-Labs/graphify/blob/v8/graphify/build.py
-- https://github.com/Graphify-Labs/graphify/blob/v8/graphify/validate.py
-- https://github.com/Graphify-Labs/graphify/blob/v8/graphify/export.py
-- https://repowise.dev/repo/graphify-labs/graphify/docs
-- https://docs.graphify.com/platform/
+Root and conventional `src/` layouts are indexed by module name; conflicting names remain unresolved. The current projection never fabricates a runtime call graph. Unsupported languages, excluded paths, unresolved imports, parse failures and dynamic references limit conclusions. The negative-usage detector requires no reported partial Python scan, unsupported recognized source types or known dynamic lookup signals; it is limited to non-decorated private module-level functions. Lexical absence does not prove non-use.
 
-Adapter uses a documented node-link shape; no source code copied. A live-export interoperability test is outstanding. No hosted integration is implemented.
+Evidence schema v2.0 records inventory, hashes of parsed Python files, node/edge provenance and coverage caveats. The digest describes that inventory, not the entire repository or Git commit. Findings are independently versioned and retain counter-evidence. The legacy version-1 findings report remains readable, but its external graph input is no longer accepted.
 
-## Target architecture (future)
+## Extension strategy
 
-Evidence providers: source AST, Roslyn, Git, CI/CD, coverage, runtime telemetry, workflow and value stream. Canonical schema will distinguish event time, observation time, provider version, coverage, source identity and contradictory evidence. Add incremental cache, risk policy, root-cause investigation, bounded counterfactual experiments and prevention gates only after validation.
+New providers will parse source directly and emit the same native evidence model. Prioritize C# semantic symbol and invocation evidence, then other languages. Add project-specific discovery/configuration, calibrated accuracy, runtime and CI evidence, root-cause experiments and prevention gates incrementally.

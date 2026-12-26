@@ -3,9 +3,7 @@ from statistics import median
 from .model import finding
 
 # Only explicit, extracted use relations are included in directed projections.
-EXECUTION = frozenset({"calls", "invokes"})
-DEPENDENCY = EXECUTION | {"imports", "inherits", "implements", "depends_on", "uses"}
-SYMBOL_KINDS = frozenset({"function", "method", "class", "symbol", "procedure", "constructor"})
+DEPENDENCY = frozenset({"imports"})
 
 def projection(g, relations):
     adj = {n: set() for n in g.nodes}
@@ -66,36 +64,12 @@ def diagnose(g, *, fan_threshold=8, imbalance_ratio=3.0):
         raise ValueError("fan threshold must be >= 1; imbalance ratio must be > 1")
     findings, unavailable = [], {}
     dep = projection(g, DEPENDENCY)
-    exe = projection(g, EXECUTION)
     incoming = reverse(dep)
-    eligible = {n for n, node in g.nodes.items() if not node.protected and not node.external}
+    eligible = {n for n, node in g.nodes.items() if node.kind == "module" and not node.protected and not node.external}
     known_edges = any(e.directed and e.confidence == "EXTRACTED" and e.relation in DEPENDENCY for e in g.edges)
-    executable_edges = any(e.directed and e.confidence == "EXTRACTED" and e.relation in EXECUTION for e in g.edges)
-    roots = set(g.roots)
-    if roots - set(g.nodes):
-        raise ValueError(f"Unknown root IDs: {sorted(roots - set(g.nodes))}")
-    roots |= {n for n, node in g.nodes.items() if node.protected}
-    if not g.roots or not executable_edges:
-        unavailable["MUDA-001"] = "Requires explicitly declared entry points and extracted directed call edges."
-    else:
-        visited = reach(exe, roots)
-        # Treat uncertain and non-execution relationships conservatively:
-        # nodes with such edges are not emitted as unreachable symbols.
-        uncertain = {x for e in g.edges if e.confidence != "EXTRACTED" or not e.directed
-                     or e.relation not in EXECUTION for x in (e.source, e.target)}
-        uncertain = reach(exe, uncertain)
-        for n in sorted(eligible - visited - uncertain):
-            if g.nodes[n].kind.lower() not in SYMBOL_KINDS:
-                continue
-            findings.append(finding("muda", "MUDA-001", [n],
-                "Symbol not reachable from declared entry points in extracted call projection.",
-                "Potential unused symbol; absence of recorded calls is not proof of non-use.",
-                {"declared_roots": sorted(g.roots), "root_coverage": g.coverage,
-                 "runtime_usage": "unknown", "source_file": g.nodes[n].file},
-                ("Dynamic invocation, external APIs and incomplete extraction could explain missing reachability.",)))
     if not known_edges:
         for key in ("MURA-001", "MURI-001", "MURI-002", "MURI-003"):
-            unavailable[key] = "Requires extracted directed dependency relationships."
+            unavailable[key] = "Requires resolved internal Python import relationships."
     else:
         population = sorted(eligible)
         counts = [len(dep[n]) + len(incoming[n]) for n in population]
@@ -124,8 +98,8 @@ def diagnose(g, *, fan_threshold=8, imbalance_ratio=3.0):
         for group in components(dep):
             if (len(group) > 1 or any(n in dep[n] for n in group)) and group & eligible:
                 findings.append(finding("muri", "MURI-003", group,
-                    "Directed dependency cycle recorded.",
+                    "Directed internal import cycle recorded.",
                     "Possible coupled changes or ownership burden.",
-                    {"member_count": len(group), "relations": "extracted directed dependencies"},
+                    {"member_count": len(group), "relations": "resolved internal import references"},
                     ("Some cycles are intentional; build and runtime impact require investigation.",)))
     return sorted(findings, key=lambda f: (f.principle, f.detector, f.id)), unavailable

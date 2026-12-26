@@ -6,9 +6,10 @@ from pathlib import Path
 import sys
 import subprocess
 from . import __version__
-from .graphify import load_graph
+from .source import scan_repository
+from .lean import diagnose_source
 from .analysis import diagnose
-from .report import file_hash, write_report
+from .report import write_report
 from .economics import blocked_time
 from .git_evidence import churn
 from .diagnosis import correlate
@@ -17,11 +18,12 @@ def parser():
     p = argparse.ArgumentParser(prog="mudafy", description="Evidence-first Lean engineering intelligence")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="command", required=True)
-    s = sub.add_parser("scan", help="Read an existing Graphify node-link graph")
+    s = sub.add_parser("scan", help="Analyse repository source directly")
     s.add_argument("repository", nargs="?", type=Path, default=Path("."))
-    s.add_argument("--graph", type=Path, help="Defaults to REPOSITORY/graphify-out/graph.json")
     s.add_argument("--out", type=Path, default=Path("mudafy-out"))
-    s.add_argument("--root", action="append", default=[], help="Declared entry point node ID; repeatable")
+    s.add_argument("--max-file-bytes", type=int, default=2000000)
+    s.add_argument("--complexity-threshold", type=int, default=12)
+    s.add_argument("--duplicate-min-statements", type=int, default=3)
     s.add_argument("--fan-threshold", type=int, default=8)
     s.add_argument("--imbalance-ratio", type=float, default=3.0)
     s.add_argument("--git-history", action="store_true", help="Read recent non-merge Git commits")
@@ -41,33 +43,34 @@ def main(argv=None):
     args = parser().parse_args(argv)
     try:
         if args.command == "scan":
-            path = args.graph or args.repository / "graphify-out" / "graph.json"
             if not math.isfinite(args.imbalance_ratio):
                 raise ValueError("imbalance ratio must be finite")
-            # Reject using the source graph as an output artifact.
-            if path.resolve() in {(args.out / n).resolve() for n in ("findings.json", "LEAN_REPORT.md")}:
-                raise ValueError("Output would overwrite the input graph")
-            digest = file_hash(path)
-            graph = load_graph(path)
-            if digest != file_hash(path):
-                raise ValueError("Graph changed during scan; retry with a stable export")
-            graph.roots = set(args.root)
-            graph.coverage = "user-declared; completeness unverified" if args.root else "unknown"
+            out = args.out
+            snapshot = scan_repository(args.repository, max_file_bytes=args.max_file_bytes, output_dir=out)
+            graph = snapshot.graph
             findings, unavailable = diagnose(graph, fan_threshold=args.fan_threshold,
                                              imbalance_ratio=args.imbalance_ratio)
+            native_findings, native_unavailable = diagnose_source(snapshot,
+                complexity_threshold=args.complexity_threshold,
+                duplicate_min_statements=args.duplicate_min_statements,
+                imbalance_ratio=args.imbalance_ratio)
+            findings = sorted(findings + native_findings, key=lambda f: (f.principle,f.detector,f.id))
+            unavailable.update(native_unavailable)
             history = churn(args.repository, args.max_commits) if args.git_history else None
             hypotheses = correlate(graph, findings, history)
-            write_report(args.out, graph, findings, unavailable, digest,
-                         {"roots": sorted(graph.roots), "fan_threshold": args.fan_threshold,
-                          "imbalance_ratio": args.imbalance_ratio, "git_history": args.git_history,
-                          "max_commits": args.max_commits}, history, hypotheses)
+            write_report(out, graph, findings, unavailable, snapshot.digest,
+                         {"fan_threshold": args.fan_threshold, "complexity_threshold": args.complexity_threshold,
+                          "duplicate_min_statements": args.duplicate_min_statements,
+                          "max_file_bytes": args.max_file_bytes, "imbalance_ratio": args.imbalance_ratio,
+                          "git_history": args.git_history, "max_commits": args.max_commits},
+                         history, hypotheses, inventory=snapshot.inventory)
             print(f"{len(findings)} hypotheses; {len(unavailable)} unavailable detectors. See {args.out / 'LEAN_REPORT.md'}")
         elif args.command == "economics":
             print(json.dumps(blocked_time(args.runs_per_day, args.minutes, args.people,
                                           args.working_days, args.hourly_rate, args.currency), indent=2))
         else:
             report = json.loads(args.report.read_text(encoding="utf-8"))
-            if report.get("schema_version") != "1.0":
+            if report.get("schema_version") not in {"1.0", "2.0"}:
                 raise ValueError("Unsupported report schema")
             if args.command == "explain":
                 match = next((f for f in report["findings"] if f["id"] == args.id), None)

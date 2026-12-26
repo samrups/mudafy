@@ -1,13 +1,9 @@
 """Stable output artifacts; write no source code and never run input commands."""
-from hashlib import sha256
+from dataclasses import asdict
 import json
 from pathlib import Path
 import tempfile
 from . import __version__
-
-def file_hash(path):
-    with open(path, "rb") as f:
-        return sha256(f.read()).hexdigest()
 
 def atomic_write(path: Path, content: str):
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as f:
@@ -28,6 +24,8 @@ def render(report):
              f"Input: {report['input_sha256']}", "",
              f"Nodes: {counts['nodes']} · Edges: {counts['edges']} · Hypotheses: {counts['findings']}", "",
              "## Coverage and limitations", ""]
+    inventory = report.get("inventory", {})
+    lines += [f"- Parsed Python files: {inventory.get('python_parsed', 0)}", f"- Unsupported source files: {inventory.get('unsupported_source_counts', {})}"]
     lines += ["- " + w for w in report["warnings"]]
     lines += ["", "## Unavailable detectors", ""]
     lines += [f"- {key}: {reason}" for key, reason in report["unavailable"].items()] or ["- None"]
@@ -47,14 +45,17 @@ def render(report):
         lines.append("No correlations emitted; Git evidence may be absent.")
     return "\n".join(lines) + "\n"
 
-def write_report(out, graph, findings, unavailable, digest, settings, history=None, hypotheses=None):
+def write_report(out, graph, findings, unavailable, digest, settings, history=None, hypotheses=None, *, inventory=None):
     out.mkdir(parents=True, exist_ok=True)
-    report = {"schema_version": "1.0", "tool_version": __version__, "provider": graph.provider,
+    report = {"schema_version": "2.0", "tool_version": __version__, "provider": graph.provider,
               "input_sha256": digest, "configuration": settings,
               "counts": {"nodes": len(graph.nodes), "edges": len(graph.edges), "findings": len(findings)},
               "warnings": graph.warnings, "unavailable": unavailable,
               "findings": [f.to_dict() for f in findings],
-              "git_evidence": history, "correlated_hypotheses": hypotheses or []}
+              "git_evidence": history, "correlated_hypotheses": hypotheses or [], "inventory": inventory or {}}
+    dump(out / "evidence.json", {"schema_version":"2.0", "provider":graph.provider, "input_sha256":digest,
+        "coverage":graph.coverage, "inventory":inventory or {}, "nodes":[asdict(n) for n in sorted(graph.nodes.values(), key=lambda n:n.id)],
+        "edges":[asdict(e) for e in sorted(graph.edges,key=lambda e:(e.source,e.target,e.relation,e.location or "",e.confidence))]})
     dump(out / "findings.json", report)
     atomic_write(out / "LEAN_REPORT.md", render(report))
     return report

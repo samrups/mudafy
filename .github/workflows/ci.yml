@@ -17,4 +17,4 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install .
       - run: python -m unittest discover -s tests -v
-      - run: mudafy scan --graph examples/graph.json --root root --fan-threshold 2
+      - run: mudafy scan examples/sample --fan-threshold 2
