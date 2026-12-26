@@ -53,6 +53,8 @@ def discover(repository: Path, supported, *, max_file_bytes=2_000_000, output_di
             path = here / name
             rel = path.relative_to(root).as_posix()
             suffix = path.suffix.lower()
+            if suffix == ".json" and not (name.lower() == "appsettings.json" or name.lower().startswith("appsettings.")):
+                continue
             if suffix not in SOURCE_SUFFIXES and suffix not in supported and suffix != ".csproj":
                 continue
             try:
@@ -63,7 +65,8 @@ def discover(repository: Path, supported, *, max_file_bytes=2_000_000, output_di
                     continue
                 if suffix == ".csproj":
                     projects.append(rel)
-                    continue
+                    if suffix not in supported:
+                        continue
                 if suffix not in supported:
                     other[suffix] += 1
                     continue

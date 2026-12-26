@@ -27,6 +27,7 @@ def parser():
     s.add_argument("--duplicate-min-statements", type=int, default=3)
     s.add_argument("--fan-threshold", type=int, default=8)
     s.add_argument("--imbalance-ratio", type=float, default=3.0)
+    s.add_argument("--cache", action="store_true", help="Reuse unchanged language cohorts in the dedicated output directory")
     s.add_argument("--git-history", action="store_true", help="Read recent non-merge Git commits")
     s.add_argument("--max-commits", type=int, default=100)
     e = sub.add_parser("explain", help="Inspect one recorded hypothesis")
@@ -47,7 +48,8 @@ def main(argv=None):
             if not math.isfinite(args.imbalance_ratio):
                 raise ValueError("imbalance ratio must be finite")
             out = args.out
-            snapshot = scan_repository(args.repository, max_file_bytes=args.max_file_bytes, output_dir=out)
+            snapshot = scan_repository(args.repository, max_file_bytes=args.max_file_bytes, output_dir=out,
+                                       cache_dir=out / ".cache" if args.cache else None)
             graph = snapshot.graph
             findings, unavailable = diagnose(graph, fan_threshold=args.fan_threshold,
                                              imbalance_ratio=args.imbalance_ratio)
@@ -67,13 +69,15 @@ def main(argv=None):
                           "max_file_bytes": args.max_file_bytes, "imbalance_ratio": args.imbalance_ratio,
                           "git_history": args.git_history, "max_commits": args.max_commits},
                          history, hypotheses, inventory=snapshot.inventory)
+            if snapshot.cache_stats is not None:
+                print("Cache: " + json.dumps(snapshot.cache_stats, sort_keys=True))
             print(f"{len(findings)} hypotheses; {len(unavailable)} unavailable detectors. See {args.out / 'LEAN_REPORT.md'}")
         elif args.command == "economics":
             print(json.dumps(blocked_time(args.runs_per_day, args.minutes, args.people,
                                           args.working_days, args.hourly_rate, args.currency), indent=2))
         else:
             report = json.loads(args.report.read_text(encoding="utf-8"))
-            if report.get("schema_version") not in {"1.0", "2.0", "3.0"}:
+            if report.get("schema_version") not in {"1.0", "2.0", "3.0", "4.0"}:
                 raise ValueError("Unsupported report schema")
             if args.command == "explain":
                 match = next((f for f in report["findings"] if f["id"] == args.id), None)

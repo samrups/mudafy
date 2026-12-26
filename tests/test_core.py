@@ -189,7 +189,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(first,p.read_bytes())
             self.assertTrue(Path(td,"LEAN_REPORT.md").exists())
             self.assertTrue(Path(td,"evidence.json").exists())
-            self.assertEqual(json.loads(first)["schema_version"], "3.0")
+            self.assertEqual(json.loads(first)["schema_version"], "4.0")
             self.assertEqual((root/"a.py").read_bytes(),before)
 
 if __name__ == "__main__":

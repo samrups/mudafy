@@ -15,7 +15,7 @@ def diagnose_source(snapshot, *, complexity_threshold=12, duplicate_min_statemen
         return findings, unavailable
     inv = snapshot.inventory
     python_functions = [f for f in functions if f.language == "python"]
-    if not python_functions or inv["csharp_parsed"] or inv["errors"] or inv["skipped"] or inv["unsupported_source_counts"] or snapshot.dynamic_signals:
+    if not python_functions or "csharp" in inv["providers"] or inv["errors"] or inv["skipped"] or inv["unsupported_source_counts"] or snapshot.dynamic_signals:
         unavailable["MUDA-002"] = "Requires Python-only parsed function evidence without partial coverage or dynamic lookup signals; C# unused detection is not implemented."
     else:
         for f in python_functions:

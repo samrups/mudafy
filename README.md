@@ -14,6 +14,7 @@ cd mudafy
 python -m pip install .
 mudafy scan examples/sample
 mudafy scan examples/csharp --out mudafy-csharp-out --fan-threshold 1
+mudafy scan examples/dotnet --out mudafy-dotnet-out --cache
 ```
 
 Scan your own repository:
@@ -25,19 +26,35 @@ mudafy explain FINDING_ID
 mudafy kaizen
 ```
 
-Existing v1 and v2 findings remain readable by explain and kaizen. New reports use schema v3.
+Existing v1–v3 findings remain readable by explain and kaizen. New reports use schema v4.
 
 ## Native language coverage
 
 | Language | Extraction | Resolution |
 |---|---|---|
 | Python | Standard-library AST | Conventional internal module imports |
-| C# | Tree-sitter | Conservative, project-scoped type and method candidates |
+| C# | Tree-sitter | Conservative type, call, constructor, interface, extension and project candidates |
 | Other recognized languages | Inventory only | Unavailable |
 
-C# extracts namespaces, classes, interfaces, structs, records and enums; declared methods and constructors; containment; branch and duplicate-body metrics; and selected cross-file relationships. Matching top-level partial types merge only within a known, unambiguous nearest .csproj. Overloads get distinct identities. Inferred base types, selected calls and direct interface implementations are marked INFERRED, not compiler-confirmed.
+C# extracts namespaces, classes, interfaces, structs, records, enums, methods and constructors with source locations, containment and structural metrics. Matching partial declarations (including nested types with the same merged parent) merge only in an unambiguous known project. Overloads have distinct identities. Candidate relationships remain INFERRED, not compiler-confirmed.
 
-The current resolver covers unique local or this-qualified method calls and this-qualified typed field calls. It intentionally leaves overload ties, generic binding, many receiver patterns, inherited member resolution, aliases, actual project references and runtime dispatch unresolved. It does not evaluate MSBuild, NuGet, conditional project configuration, generated source or reflection. Conditional-preprocessor-dependent and malformed files are listed as excluded. C# unused-code detection is not enabled.
+### C# and .NET evidence
+
+- Nearest .csproj grouping, direct unconditional literal ProjectReference declarations, and .sln/.slnx membership. Only simple references without explicit reference metadata are eligible for cross-project type lookup; no transitive lookup or MSBuild evaluation.
+- Explicitly typed parameters, direct block locals, fields (including declaration-file using scope), simple static receivers, explicit generic method/type arity, object creation and unique accessible constructor candidates.
+- Exact-receiver, non-generic extension candidates in simple known namespace scopes; direct interface dispatch and DI-shaped AddScoped/AddTransient/AddSingleton generic registration candidates.
+- Simple qualified Razor header directives and exact qualified type spellings in appsettings*.json values or XML .config type attributes. These are textual reference candidates, not proof of runtime usage. Configuration keys and secret values are not copied into evidence.
+
+Compiler overload selection, generic substitution, implicit or chained receivers, aliases, namespace/global using semantics, external inheritance, reflection, MSBuild conditions and runtime dispatch remain incomplete. Conditional-preprocessor-dependent and malformed files are listed as excluded. C# unused-code detection is **not enabled**.
+
+### Incremental scans
+
+```sh
+mudafy scan /path/to/repository --out mudafy-out --cache
+mudafy scan /path/to/repository --out mudafy-out --cache
+```
+
+The opt-in cache in the dedicated output directory (.cache) stores bounded JSON provider results. It reuses unchanged language cohorts, keyed by repository, source and relevant metadata content hashes, Mudafy and runtime/parser versions. A changed cohort is fully re-extracted and resolved; a removed file cannot leave stale provider edges. All discovery, detectors and report generation still run. The CLI prints hits/misses; report contents stay independent of cache usage. Delete .cache or omit --cache for a cold scan. This is language-level reuse, not per-file incremental C# parsing. Use only a trusted local cache directory; do not accept a cache from an untrusted repository or share its contents publicly.
 
 ## Lean detectors
 

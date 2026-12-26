@@ -1,3 +1,5 @@
 # Security
 
 Treat target repositories as untrusted. Mudafy reads and parses source files but does not import or execute their content. It does not follow symlinks in discovery and bounds per-file input size. These are not a substitute for isolation when processing deliberately hostile repositories. The optional Git provider invokes fixed read-only Git commands against the selected repository. Reports may reveal source paths and symbol names; review before sharing. Use a dedicated local output directory. For security concerns, use GitHub private vulnerability reporting if enabled or ask maintainers for a private channel; never publish credentials or private code in issues.
+
+The optional cache is local trusted data. JSON parsing and checksums do not authenticate a cache; do not use an attacker-controlled output/cache directory. Disable caching for untrusted cache state, and review caches and reports before sharing. Recognized configuration files are read and hashed; only exact qualified type candidates are linked, never raw unmatched configuration keys or values. XML DTD/entity declarations are rejected.

@@ -13,9 +13,12 @@ def diagnose_csharp(graph, *, fan_threshold=8, imbalance_ratio=3.0):
             continue
         if e.relation in {"inherits","implements"}:
             source,target=e.source,e.target
-        elif e.relation=="calls":
+        elif e.relation in {"calls","extension_call_candidate"}:
             source=graph.nodes[e.source].metadata.get("owner")
             target=graph.nodes[e.target].metadata.get("owner")
+        elif e.relation=="creates":
+            source=graph.nodes[e.source].metadata.get("owner")
+            target=e.target
         else:
             continue  # dispatch is not a static dependency direction
         if source in nodes and target in nodes and source!=target:

@@ -47,16 +47,16 @@ def render(report):
 
 def write_report(out, graph, findings, unavailable, digest, settings, history=None, hypotheses=None, *, inventory=None):
     out.mkdir(parents=True, exist_ok=True)
-    report = {"schema_version": "3.0", "tool_version": __version__, "provider": graph.provider,
+    report = {"schema_version": "4.0", "tool_version": __version__, "provider": graph.provider,
               "input_sha256": digest, "configuration": settings,
               "counts": {"nodes": len(graph.nodes), "edges": len(graph.edges), "findings": len(findings)},
               "warnings": graph.warnings, "unavailable": unavailable,
               "findings": [f.to_dict() for f in findings],
               "git_evidence": history, "correlated_hypotheses": hypotheses or [], "inventory": inventory or {}}
-    dump(out / "evidence.json", {"schema_version":"3.0", "provider":graph.provider, "input_sha256":digest,
+    dump(out / "evidence.json", {"schema_version":"4.0", "provider":graph.provider, "input_sha256":digest,
         "coverage":graph.coverage, "inventory":inventory or {}, "nodes":[asdict(n) for n in sorted(graph.nodes.values(), key=lambda n:n.id)],
         "edges":[asdict(e) for e in sorted(graph.edges,key=lambda e:(e.source,e.target,e.relation,e.location or "",e.confidence))]})
-    dump(out / "manifest.json", {"schema_version":"3.0","tool_version":__version__,"input_sha256":digest,"inventory":inventory or {}})
+    dump(out / "manifest.json", {"schema_version":"4.0","tool_version":__version__,"input_sha256":digest,"inventory":inventory or {}})
     dump(out / "findings.json", report)
     atomic_write(out / "LEAN_REPORT.md", render(report))
     return report

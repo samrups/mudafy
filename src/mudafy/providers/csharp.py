@@ -13,6 +13,7 @@ from ..resolution.csharp import CSharpResolutionContext, resolve_csharp
 from ..identity import symbol_id
 from ..model import Node, Edge
 from .base import Function, ProviderResult
+from .dotnet_metadata import METADATA_SUFFIXES, extract_metadata
 from .tree_sitter import TreeSitterEngine, field, line, text, walk
 
 TYPES = {"class_declaration", "struct_declaration", "interface_declaration",
@@ -115,13 +116,17 @@ class MethodFact:
 
 class CSharpProvider:
     language = "csharp"
-    suffixes = (".cs",)
+    suffixes = (".cs", *METADATA_SUFFIXES)
 
     def extract(self, files, projects):
         out = ProviderResult(self.language)
         engine = TreeSitterEngine(tree_sitter_c_sharp)
+        references, project_ids, views, unresolved_metadata = extract_metadata(files, projects, out)
+        metadata_files = [f for f in files if f.suffix != ".cs"]
+        files = [f for f in files if f.suffix == ".cs"]
         types, parsed, methods, warnings = [], [], [], []
         file_usings, type_groups = {}, defaultdict(list)
+        global_projects = set()
         parse_error_count, ambiguous_projects = 0, 0
         # Pass 1: syntax facts only, project boundaries based on directory proximity.
         for source in files:
@@ -145,11 +150,15 @@ class CSharpProvider:
             module = f"module:{path}"
             out.nodes[module] = Node(module, path, path, "L1", "module", language="csharp",
                                      metadata={"project":project,"generated":generated})
+            if project in project_ids:
+                out.edges.append(Edge(project_ids[project],module,"project_contains","INFERRED",path,True,"L1"))
             # Only ordinary compilation-unit usings. Namespace-scoped, aliases and
             # global/static imports are intentionally not guessed.
             file_usings[path] = []
             root_usings = [n for n in tree.root_node.named_children if n.type == "using_directive"]
             all_usings = [n for n in walk(tree.root_node) if n.type == "using_directive"]
+            if any(re.match(r"global\s+using\b",text(n)) for n in all_usings):
+                global_projects.add(project)
             if len(root_usings)!=len(all_usings) or any(not re.fullmatch(r"using\s+[A-Za-z_][\w.]*\s*;", text(n)) for n in root_usings):
                 file_usings[path] = None  # complex scoping: do not guess type binding
             else:
@@ -177,12 +186,17 @@ class CSharpProvider:
                         if body is not None:
                             declarations(body,current_namespace,fact)
             declarations(tree.root_node)
+        # A global using may affect another file in the same approximate project.
+        # Disable type lookup for that project rather than guessing.
+        for f in files:
+            if _project(f.path, projects) in global_projects and f.path in file_usings:
+                file_usings[f.path] = None
         # Pass 2: canonical identities. Merge only matching partial declarations,
         # never same-named non-partial types or types in different projects.
         type_index = defaultdict(list)
         for (project, qualified), group in sorted(type_groups.items()):
             group.sort(key=lambda f:(f.file,f.syntax.start_byte))
-            merge = len(group)>1 and all(f.partial for f in group) and len({f.kind for f in group})==1 and all(f.parent is None for f in group) and not project.startswith("<")
+            merge = len(group)>1 and all(f.partial for f in group) and len({f.kind for f in group})==1 and len({f.parent.id if f.parent else None for f in group})==1 and not project.startswith("<")
             for f in group:
                 f.id = symbol_id("cs","type",project,qualified,f.kind) if merge else symbol_id("cs","type",project,qualified,f.kind,f.file,f.syntax.start_byte)
             for fid in sorted({f.id for f in group}):
@@ -194,7 +208,7 @@ class CSharpProvider:
                                       "generated":any(p.generated for p in parts)})
                 type_index[(project,qualified)].append(fid)
         method_index = defaultdict(list)
-        fields = defaultdict(lambda:defaultdict(set))
+        fields = defaultdict(lambda:defaultdict(list))
         for f in types:
             out.edges.append(Edge(f"module:{f.file}",f.id,"contains","EXTRACTED",f.file,True,f"L{line(f.syntax)}"))
             if f.parent:
@@ -209,7 +223,7 @@ class CSharpProvider:
                         typ = text(field(decl,"type"))
                         for v in decl.named_children:
                             if v.type=="variable_declarator":
-                                fields[f.id][text(field(v,"name"))].add(typ)
+                                fields[f.id][text(field(v,"name"))].append((typ,f))
                 if n.type not in METHODS:
                     continue
                 name = text(field(n,"name"))
@@ -222,11 +236,10 @@ class CSharpProvider:
                 mf = MethodFact(method_id,name,f,n,params,arity,explicit,executable)
                 methods.append(mf)
                 f.methods.append(mf)
-                if n.type=="method_declaration":
-                    method_index[(f.id,name)].append(mf)
+                method_index[(f.id,name if n.type=="method_declaration" else "<constructor>")].append(mf)
                 out.nodes[method_id] = Node(method_id,f"{f.qualified}.{name}({', '.join(params)})",f.file,f"L{line(n)}",
                     "method" if n.type=="method_declaration" else "constructor",protected=True,language="csharp",
-                    metadata={"project":f.project,"owner":f.id,"parameter_types":params,"generic_arity":arity,
+                    metadata={"project":f.project,"owner":f.id,"parameter_types":list(params),"generic_arity":arity,
                               "explicit_interface":explicit,"generated":f.generated})
                 out.edges.append(Edge(f.id,method_id,"contains","EXTRACTED",f.file,True,f"L{line(n)}"))
                 if executable is not None and not f.generated:
@@ -238,11 +251,14 @@ class CSharpProvider:
         resolver = ResolverRegistry()
         resolver.register("csharp", resolve_csharp)
         resolution = resolver.resolve("csharp", CSharpResolutionContext(
-            out,types,methods,type_index,method_index,fields,file_usings))
+            out,types,methods,type_index,method_index,fields,file_usings,references,[(nid,path,lineno,kind,raw,_project(path,projects))
+                for nid,path,lineno,kind,raw in views]))
         out.inventory = {"csharp_parsed":len(parsed),"csharp_files":parsed,"csharp_types":len({f.id for f in types}),
                          "csharp_methods":len(methods),"csharp_ambiguous_projects":ambiguous_projects,
-                         "csharp_syntax_failed":parse_error_count, "csharp_parser_versions":{"tree-sitter":version("tree-sitter"),"tree-sitter-c-sharp":version("tree-sitter-c-sharp")}, **resolution}
+                         "csharp_syntax_failed":parse_error_count, "dotnet_metadata_files":[{"path":f.path,"sha256":f.sha256} for f in metadata_files],
+                         "dotnet_project_reference_edges":sum(e.relation=="project_reference" for e in out.edges),
+                         "dotnet_project_visibility_links":sum(map(len,references.values())), "dotnet_unresolved_metadata":unresolved_metadata, "csharp_parser_versions":{"tree-sitter":version("tree-sitter"),"tree-sitter-c-sharp":version("tree-sitter-c-sharp")}, **resolution}
         out.warnings = ["C# uses Tree-sitter syntax; inferred call, type and interface edges are not compiler bindings.",
-            "C# project grouping uses nearest .csproj only; MSBuild includes, package references, generated sources, and runtime dispatch are not evaluated.",
-            "C# aliases, generic binding, overloads, dynamic calls, conditional compilation, and cross-project resolution are not complete; no C# non-use verdicts."]
+            "C# project grouping uses nearest .csproj and direct unconditional literal ProjectReference declarations; MSBuild includes, conditions, package references, generated sources, and runtime dispatch are not evaluated.",
+            "C# aliases, generic substitutions, overload binding, extension dispatch, dynamic calls and conditional compilation are incomplete; no C# non-use verdicts. Razor and configuration evidence is limited to qualified spelling candidates."]
         return out

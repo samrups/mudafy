@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 (alpha)
+
+- Static .NET project/solution evidence and conservative direct cross-project lookup.
+- Typed parameter/local/field and static receivers, explicit generic arity, object creation and constructor candidates, nested partial declarations and constrained extension candidates.
+- Qualified Razor/configuration and DI-shaped references, always inferred. No configuration key/value disclosure.
+- Opt-in versioned JSON cohort cache; fresh hashes on each scan, corruption fallback and deterministic artifacts.
+- Schema v4; earlier findings remain readable. Expanded adversarial tests and CI warm-cache smoke test.
+
 ## 0.3.0 (alpha)
 
 - Shared repository discovery, language and resolver registries, reusable Tree-sitter engine.

@@ -18,8 +18,8 @@ class ProviderRegistry:
     def suffixes(self):
         return frozenset(self._suffixes)
 
-    def extract(self, discovery):
+    def extract(self, discovery, cache=None):
         for language, provider in sorted(self._providers.items()):
             files = [f for f in discovery.files if self._suffixes[f.suffix] == language]
             if files:
-                yield provider.extract(files, discovery.projects)
+                yield (cache.extract(provider, files, discovery.projects) if cache else provider.extract(files, discovery.projects))

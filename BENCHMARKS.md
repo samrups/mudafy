@@ -11,3 +11,5 @@ The unit suite checks implemented source and graph semantics and guardrails. It 
 No claim about production accuracy or savings is made in the alpha release.
 
 C# alpha tests cover partial classes, project boundaries, overloaded methods, explicit field receivers, direct interface dispatch, shadowing, syntax failures, generated files and conditional directives. They are not a compiler equivalence or production accuracy benchmark.
+
+The v0.4 test suite adds project-reference conditions and boundaries, generic arity, typed and shadowed receivers, nested partials, extension ambiguity, Razor/config/DI hints, XML rejection, source deletion and cache invalidation, corruption fallback, root isolation and byte-identical warm/cold reports. Cache reuse is measured by provider hits, not a claimed production speedup.

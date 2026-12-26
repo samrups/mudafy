@@ -10,6 +10,7 @@ from .providers.python import PythonProvider
 from .providers.registry import ProviderRegistry
 from .providers.csharp import CSharpProvider
 from .graph_validation import validate_graph
+from .cache import ProviderCache
 
 @dataclass
 class SourceSnapshot:
@@ -19,8 +20,9 @@ class SourceSnapshot:
     reference_names: set[str]
     dynamic_signals: list[dict]
     digest: str
+    cache_stats: dict | None = None
 
-def scan_repository(repository: Path, *, max_file_bytes=2_000_000, output_dir=None):
+def scan_repository(repository: Path, *, max_file_bytes=2_000_000, output_dir=None, cache_dir=None):
     registry = ProviderRegistry()
     registry.register(PythonProvider())
     registry.register(CSharpProvider())
@@ -33,7 +35,8 @@ def scan_repository(repository: Path, *, max_file_bytes=2_000_000, output_dir=No
                  "errors": list(discovery.errors), "providers": [], "projects": discovery.projects,
                  "unresolved_import_references": 0, "ambiguous_modules": [], "dynamic_signal_count": 0,
                  "source_files": [{"path":f.path, "sha256":f.sha256} for f in discovery.files]}
-    for result in registry.extract(discovery):
+    cache = ProviderCache(cache_dir, repository) if cache_dir is not None else None
+    for result in registry.extract(discovery, cache):
         overlap = nodes.keys() & result.nodes.keys()
         if overlap:
             raise ValueError(f"Provider node collision: {sorted(overlap)}")
@@ -55,4 +58,4 @@ def scan_repository(repository: Path, *, max_file_bytes=2_000_000, output_dir=No
                   "mudafy-native", warnings,
                   "partial source scan" if inventory["skipped"] or inventory["errors"] else "discovered source scanned; runtime unknown")
     validate_graph(graph)
-    return SourceSnapshot(graph, inventory, sorted(functions,key=lambda f:f.id), refs,dynamic,digest)
+    return SourceSnapshot(graph, inventory, sorted(functions,key=lambda f:f.id), refs,dynamic,digest,cache.stats if cache else None)
