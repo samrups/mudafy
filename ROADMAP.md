@@ -1,11 +1,12 @@
 # Roadmap
 
-- **0.2 alpha (current):** native Python repository scanning, source evidence graph, Muda/Mura/Muri structural detectors, optional Git history, correlation, economics, reporting and tests.
-- **0.3:** native C# provider using Roslyn semantic information. Start with declarations, symbol binding, imports/references, generated code, dependency injection and reflection uncertainty. Independently verify compiler and runtime behaviour; do not infer dead code from syntax alone.
-- **0.4:** native TypeScript/JavaScript analysis, project-specific discovery, package and configuration evidence, cross-language boundaries.
-- **0.5:** Git and CI value-stream measurements, rework analysis and calibrated hypotheses.
-- **0.6:** approved isolated improvement experiments and measured outcomes.
-- **0.7:** prevention policies and CI regression gates.
-- **1.0:** stable Python SDK, pluggable native providers and documented evidence contracts.
+- **0.3 alpha (current):** common discovery and language registry, native Tree-sitter C# provider, initial cross-file type/method/interface candidates, evidence validation, manifest, Python regression compatibility, C# structural and inferred coupling detectors.
+- **0.4:** strengthen C# scope and receiver resolution; constructors, partial and nested types, project/solution boundaries, extension methods, configuration and Razor evidence; calibrated C# adversarial coverage. Add cache and incremental scanning.
+- **0.5:** Tree-sitter TypeScript/JavaScript and Java providers.
+- **0.6:** advanced graph algorithms, impact analysis and Git/CI value-stream measures.
+- **0.7:** Gemba and root-cause investigation.
+- **0.8:** controlled Kaizen experiments and engineering economics.
+- **0.9:** Poka-Yoke prevention checks and retrospective learning.
+- **1.0:** stable independent Python SDK, pluggable native providers and documented evidence contracts.
 
-Accuracy and usefulness come before broad coverage. Keep the open-source core local-first and independent.
+Prioritize correctness over claims of broad coverage. No compiler is required for core scanning.

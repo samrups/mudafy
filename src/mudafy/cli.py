@@ -9,6 +9,7 @@ from . import __version__
 from .source import scan_repository
 from .lean import diagnose_source
 from .analysis import diagnose
+from .csharp_analysis import diagnose_csharp
 from .report import write_report
 from .economics import blocked_time
 from .git_evidence import churn
@@ -54,7 +55,9 @@ def main(argv=None):
                 complexity_threshold=args.complexity_threshold,
                 duplicate_min_statements=args.duplicate_min_statements,
                 imbalance_ratio=args.imbalance_ratio)
-            findings = sorted(findings + native_findings, key=lambda f: (f.principle,f.detector,f.id))
+            cs_findings, cs_unavailable = diagnose_csharp(graph, fan_threshold=args.fan_threshold, imbalance_ratio=args.imbalance_ratio)
+            unavailable.update(cs_unavailable)
+            findings = sorted(findings + native_findings + cs_findings, key=lambda f: (f.principle,f.detector,f.id))
             unavailable.update(native_unavailable)
             history = churn(args.repository, args.max_commits) if args.git_history else None
             hypotheses = correlate(graph, findings, history)
@@ -70,7 +73,7 @@ def main(argv=None):
                                           args.working_days, args.hourly_rate, args.currency), indent=2))
         else:
             report = json.loads(args.report.read_text(encoding="utf-8"))
-            if report.get("schema_version") not in {"1.0", "2.0"}:
+            if report.get("schema_version") not in {"1.0", "2.0", "3.0"}:
                 raise ValueError("Unsupported report schema")
             if args.command == "explain":
                 match = next((f for f in report["findings"] if f["id"] == args.id), None)

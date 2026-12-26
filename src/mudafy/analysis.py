@@ -65,7 +65,7 @@ def diagnose(g, *, fan_threshold=8, imbalance_ratio=3.0):
     findings, unavailable = [], {}
     dep = projection(g, DEPENDENCY)
     incoming = reverse(dep)
-    eligible = {n for n, node in g.nodes.items() if node.kind == "module" and not node.protected and not node.external}
+    eligible = {n for n, node in g.nodes.items() if node.kind == "module" and node.language in {"python","unknown"} and not node.protected and not node.external}
     known_edges = any(e.directed and e.confidence == "EXTRACTED" and e.relation in DEPENDENCY for e in g.edges)
     if not known_edges:
         for key in ("MURA-001", "MURI-001", "MURI-002", "MURI-003"):

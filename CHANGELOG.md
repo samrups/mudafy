@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 (alpha)
+
+- Shared repository discovery, language and resolver registries, reusable Tree-sitter engine.
+- Native C# type/method extraction, project grouping, conservative inferred type/call/interface relationships.
+- C# structural duplication and complexity, inferred type coupling hypotheses, language-separated cohorts.
+- Graph integrity checks and schema v3 with manifest and parser-version evidence.
+- Real grammar tests, Python regression compatibility, C# example and revised CI.
+- No external graph, compiler or .NET SDK requirement.
+
 ## 0.2.0 (alpha)
 
 - Breaking CLI change: the scanner now reads source directly. External graph input and caller-supplied entry point options were removed.

@@ -54,9 +54,9 @@ class Tests(unittest.TestCase):
         self.assertFalse(any(f.detector == "MUDA-002" for f in fs))
 
     def test_unsupported_sources_disclosed(self):
-        root = self.fixture({"app.py":"def _hidden():\n    return 1\n","src/Foo.cs":"class Foo {}"})
+        root = self.fixture({"app.py":"def _hidden():\n    return 1\n","src/Foo.ts":"class Foo {}"})
         scan = scan_repository(root)
-        self.assertEqual(scan.inventory["unsupported_source_counts"], {".cs":1})
+        self.assertEqual(scan.inventory["unsupported_source_counts"], {".ts":1})
         fs, missing = diagnose_source(scan)
         self.assertIn("MUDA-002", missing)
 
@@ -189,7 +189,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(first,p.read_bytes())
             self.assertTrue(Path(td,"LEAN_REPORT.md").exists())
             self.assertTrue(Path(td,"evidence.json").exists())
-            self.assertEqual(json.loads(first)["schema_version"], "2.0")
+            self.assertEqual(json.loads(first)["schema_version"], "3.0")
             self.assertEqual((root/"a.py").read_bytes(),before)
 
 if __name__ == "__main__":

@@ -12,6 +12,8 @@ class Node:
     kind: str = "unknown"
     external: bool = False
     protected: bool = False
+    language: str = "unknown"
+    metadata: dict = field(default_factory=dict)
 
 @dataclass(frozen=True)
 class Edge:
